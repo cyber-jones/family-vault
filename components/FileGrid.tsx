@@ -72,7 +72,7 @@ export default function FileGrid({ files, loading, onFileDeleted }: FileGridProp
       </div>
 
       {filtered.length === 0 ? (
-        <p className="text-sm text-slate-500 text-center py-10">No files match "{search}"</p>
+        <p className="text-sm text-slate-500 text-center py-10">No files match &quot;{search}&quot;</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
           {filtered.map((file) => (

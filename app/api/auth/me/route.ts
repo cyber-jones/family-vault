@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated, getFamilyMembers } from "@/lib/auth";
+import { getAuthenticatedPerson, getFamilyMembers } from "@/lib/auth";
 import { MeResponse } from "@/lib/types";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  const authenticated = await isAuthenticated();
+  const person = await getAuthenticatedPerson();
   const body: MeResponse = {
-    authenticated,
-    familyMembers: authenticated ? getFamilyMembers() : [],
+    authenticated: person !== null,
+    familyMembers: getFamilyMembers(),
+    person,
   };
   return NextResponse.json(body);
 }

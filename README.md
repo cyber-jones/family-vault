@@ -1,130 +1,201 @@
-# 🏡 Family Vault
+# Family Vault
 
-A cozy, private web app for your family's photos and documents — backed by
-**your own Google Drive**. One shared password, a folder per person, camera
-capture built in, dark & light mode. Built with **Next.js 14 + TypeScript**
-— no separate backend server to run or host.
+Family Vault is a private, self-hostable web vault for family photos and documents. Each family member signs in with their own password and can access only their own Google Drive folder.
 
-See [`PROJECT_PLAN.md`](./PROJECT_PLAN.md) for the full architecture and
-business logic.
+The application runs as a single Next.js app. Next.js Route Handlers provide the server API, and configured Google credentials provide Drive access; there is no separate application database or backend service.
 
----
+## Features
 
-## 1. What you'll need
+- Per-member bcrypt password hashes stored in server-side environment configuration
+- Member-bound HTTP-only session cookies; server routes enforce folder ownership
+- Family member folders created and managed in Google Drive
+- Drag-and-drop and multi-file upload
+- Camera capture with front/back camera switching
+- Image thumbnails and document file icons
+- Search, download, and confirm-before-delete actions
+- Drive storage usage indicator
+- Responsive light and dark themes
+- TypeScript, React, Next.js App Router, and Tailwind CSS
 
-- Node.js 18.18+ installed
-- A Google account (this becomes where all files are stored)
-- ~10 minutes for the one-time Google Cloud setup below
+## Security model
 
-## 2. Google Cloud setup (one time)
+Family Vault is designed for a trusted household, not as a public identity or account-management service.
 
-1. Go to [console.cloud.google.com](https://console.cloud.google.com/) and
-   create a new project (or use an existing one).
-2. Go to **APIs & Services → Library**, search for **Google Drive API**,
-   and click **Enable**.
-3. Go to **APIs & Services → Credentials → Create Credentials → Service
-   Account**. Give it any name (e.g. `family-vault`). You don't need to
-   grant it project roles — click through to **Done**.
-4. Click into the new service account → **Keys** tab → **Add Key → Create
-   new key → JSON**. This downloads a `.json` file — keep it safe, it's a
-   credential.
-5. Open that JSON file and copy the `client_email` value (looks like
-   `family-vault@your-project.iam.gserviceaccount.com`).
-6. In your **normal Google Drive** (the one you want files stored in),
-   create a folder — e.g. `Family Vault`. Right-click it → **Share** →
-   paste the service account's email → give it **Editor** access → Send.
-7. Open that folder in Drive and copy its ID from the URL:
-   `https://drive.google.com/drive/folders/`**`THIS_PART_IS_THE_ID`**
+- Each member selects their name and enters that member's password.
+- Password hashes are configured on the server; passwords are not stored in plaintext.
+- A session is bound to the authenticated member, and Drive routes reject requests for another member's folder.
+- Google credentials remain on the server and are never sent to browser clients.
+- The JWT secret, password-hash map, Drive folder ID, and Google credentials are configured through environment variables.
 
-## 3. Configure the app
+Review [SECURITY.md](SECURITY.md) before deployment. Rotate any credential that has been committed to source control.
 
-```bash
-cp .env.local.example .env.local
-```
+## Technology
 
-Open `.env.local` and fill in:
-
-| Variable | Value |
+| Area | Technology |
 |---|---|
-| `JWT_SECRET` | any long random string (e.g. run `openssl rand -hex 32`) |
-| `APP_PASSWORD_HASH` | see below — don't type a plain password here |
-| `FAMILY_MEMBERS` | comma-separated names, e.g. `Mom,Dad,Zainab,Musa` |
-| `DRIVE_ROOT_FOLDER_ID` | the folder ID from step 7 above |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | paste the **entire contents** of the JSON key file as one line |
+| Framework | Next.js 14, App Router |
+| Language | TypeScript |
+| UI | React 18, Tailwind CSS |
+| Authentication | bcrypt password hash, signed JWT cookie |
+| Storage | Google Drive API with OAuth 2.0 or a Shared Drive service account |
+| Deployment | Any Node.js host that supports Next.js |
 
-To generate the password hash:
+## Requirements
+
+- Node.js 18.18 or newer
+- npm
+- A Google Cloud project with Google Drive API enabled
+- A Google Drive folder and OAuth credentials for its owner, or a Google Workspace Shared Drive
+- HTTPS for browser camera capture in deployed environments
+
+## Local setup
+
+### 1. Install dependencies
 
 ```bash
 npm install
-npm run hash-password
 ```
 
-It will ask you to type the shared family password once, then print a line
-like `APP_PASSWORD_HASH=$2a$10$...` — paste that into `.env.local`.
+### 2. Configure Google Drive access
 
-## 4. Run it locally
+For a personal Google account and a folder in **My Drive**, use OAuth. Google service accounts do not have storage quota to own uploaded files in My Drive; sharing a My Drive folder with a service account is not sufficient.
+
+1. Create or select a Google Cloud project.
+2. Enable the Google Drive API.
+3. Configure the OAuth consent screen and add your Google account as a test user if the app is in Testing mode.
+4. Create an OAuth client ID with application type **Desktop app**.
+5. Create or select a folder in the Google Drive account you will authorize.
+6. Copy the folder ID from the Drive URL:
+   `https://drive.google.com/drive/folders/<folder-id>`
+
+For a Google Workspace **Shared Drive**, you can instead use a service account: create the Shared Drive, add the service account as a member with permission to add content, and set `GOOGLE_SERVICE_ACCOUNT_JSON`. Do not use a service account for uploads into a personal My Drive.
+
+### 3. Create local environment settings
 
 ```bash
-npm install   # if you haven't already
+cp .env.example .env.local
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+Generate a JWT secret:
+
+```bash
+openssl rand -hex 32
+```
+
+Create a separate password for each family member:
+
+```bash
+npm run hash-member-passwords
+```
+
+Enter the exact names used in `FAMILY_MEMBERS`, then enter each member's password when prompted. Password input is hidden. The script prints one `FAMILY_MEMBER_PASSWORD_HASHES` line containing bcrypt hashes; add it to `.env.local` and keep it private. Update the hash map whenever `FAMILY_MEMBERS` changes.
+
+Generate Google OAuth credentials and a refresh token:
+
+```bash
+npm run setup-drive-oauth
+```
+
+Enter the OAuth client ID and secret when prompted, then open the authorization URL printed in the terminal. Sign in as the Google account that owns the folder and approve Drive access. Copy the three `GOOGLE_OAUTH_*` values printed by the script into `.env.local`.
+
+The OAuth refresh token grants access to the authorized Google account's Drive. Keep it private and server-side. While an external OAuth consent screen is in Testing mode, Google may expire refresh tokens after seven days; configure the consent screen appropriately for ongoing use.
+
+Then set all values in `.env.local`:
+
+| Variable | Description |
+|---|---|
+| `JWT_SECRET` | Long random value used to sign session JWTs |
+| `FAMILY_MEMBERS` | Comma-separated, exact folder/member names |
+| `FAMILY_MEMBER_PASSWORD_HASHES` | JSON object mapping each exact member name to its bcrypt hash |
+| `DRIVE_ROOT_FOLDER_ID` | Google Drive folder ID |
+| `GOOGLE_OAUTH_CLIENT_ID` | OAuth client ID for personal My Drive access |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | OAuth client secret |
+| `GOOGLE_OAUTH_REFRESH_TOKEN` | Refresh token printed by `npm run setup-drive-oauth` |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional alternative for Shared Drives only |
+
+When OAuth variables are configured, the app uses OAuth. Otherwise it falls back to service-account credentials for a Shared Drive. Set `DRIVE_ROOT_FOLDER_ID` to a folder the authorized user (OAuth) or service account (Shared Drive) can access.
+
+### 4. Start the app
+
+```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Log in with your
-shared password, pick a family member, and start uploading.
+Open `http://localhost:3000`.
 
-> **Camera tip:** to test the camera from your phone, run `npm run dev` and
-> visit your computer's local network IP (e.g. `http://192.168.1.5:3000`)
-> from your phone — camera access needs HTTPS in production but is allowed
-> over plain HTTP on `localhost` and, in most mobile browsers, on the same
-> local network during development.
+Camera capture usually requires localhost or HTTPS. For phone testing on a local network, use a trusted development setup; browser support and permissions vary.
 
-## 5. Deploy it
+## Commands
 
-Any Node/Next.js host works (Vercel is easiest):
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | Run Next.js lint checks |
+| `npm run hash-member-passwords` | Generate a bcrypt password hash for every configured member |
+| `npm run setup-drive-oauth` | Obtain Google OAuth credentials for Drive access |
 
-1. Push this project to a GitHub repo.
-2. Import it into [Vercel](https://vercel.com/new).
-3. Add every variable from `.env.local` as a **Project Environment
-   Variable** in Vercel's dashboard. For `GOOGLE_SERVICE_ACCOUNT_JSON`,
-   paste the full JSON (not a file path — serverless hosts don't have a
-   persistent filesystem to read a key file from).
-4. Deploy. Camera capture will work automatically since Vercel serves over
-   HTTPS.
+## Deployment
 
-## 6. Project structure
+1. Push a clean copy of the repository to your source provider.
+2. Import the project into a Node.js/Next.js hosting platform.
+3. Add `JWT_SECRET`, `FAMILY_MEMBERS`, `FAMILY_MEMBER_PASSWORD_HASHES`, `DRIVE_ROOT_FOLDER_ID`, and either all three `GOOGLE_OAUTH_*` values or `GOOGLE_SERVICE_ACCOUNT_JSON` as secret environment variables.
+4. Build and deploy with `npm run build`.
+5. Ensure the deployed origin uses HTTPS.
 
-```
-app/                Next.js App Router: pages + API routes
-lib/                 Auth, Google Drive service, shared types/utilities
-context/              Theme + Auth React contexts
-hooks/                Toast notifications
-components/           All UI components
-PROJECT_PLAN.md        Full architecture & business-logic reference
-.env.local.example     Every environment variable, explained
+Example for a self-hosted Node.js server:
+
+```bash
+npm ci
+npm run build
+npm run start
 ```
 
-## 7. How security works, in plain terms
+Never configure Drive credentials as public browser variables or place private credentials in `NEXT_PUBLIC_*` variables.
 
-- Everyone shares **one password** — there's no per-person login.
-- After entering it, the app remembers you're "in" for 7 days via a secure,
-  httpOnly cookie (JavaScript on the page can't read it, which protects
-  against many common attacks).
-- Picking a family member's name is just a personal shortcut — it's *not*
-  a second password. Anyone who knows the shared password can see any
-  folder. This app is meant for a trusted household, not strangers.
-- The app itself is the only thing that ever talks to Google — family
-  members never see a Google login screen, and nobody needs a Google
-  account of their own.
+## Project structure
 
-## 8. Troubleshooting
+```text
+app/
+  api/             Authentication and Google Drive route handlers
+  layout.tsx       Application shell and metadata
+  page.tsx         Login and dashboard routing
+components/        Reusable interface components
+context/           Authentication and theme providers
+hooks/             Toast notification hook
+lib/               Authentication, Drive, API, type, and UI utilities
+scripts/           Local setup helpers
+public/            Static assets
+PROJECT_PLAN.md    Architecture and behavior reference
+```
 
-- **"APP_PASSWORD_HASH not set"** — you skipped `npm run hash-password`,
-  or forgot to paste the result into `.env.local`.
-- **"GOOGLE_SERVICE_ACCOUNT_JSON is not set"** — make sure you pasted the
-  full JSON key (starts with `{"type": "service_account", ...`) as a
-  single line, with no line breaks.
-- **Files don't appear / "Unknown family member"** — double check the name
-  you're uploading as matches an entry in `FAMILY_MEMBERS` exactly
-  (case-sensitive).
-- **Camera doesn't open** — most browsers block camera access outside of
-  `localhost` or HTTPS. Deploy the app or use `localhost` while testing.
+## Architecture notes
+
+- Route handlers run in the Node.js runtime.
+- The in-memory Drive-folder cache is process-local and resets on restart.
+- Family member names are validated against `FAMILY_MEMBERS` on every Drive operation.
+- Download and delete operations verify that a file belongs to the selected member folder.
+- The authenticated member is stored in the signed session; the browser cannot switch the session to another member.
+
+See [PROJECT_PLAN.md](PROJECT_PLAN.md) for API routes and implementation design.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
+Please report security vulnerabilities privately according to [SECURITY.md](SECURITY.md). Do not open public issues for undisclosed vulnerabilities.
+
+## Code of conduct
+
+Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+Licensed under the [MIT License](LICENSE).

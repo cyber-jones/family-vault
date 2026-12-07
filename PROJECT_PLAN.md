@@ -4,8 +4,9 @@ Status legend: ✅ Done ⏳ In progress ⬜ Not started
 
 ## 1. Goal
 
-A cozy, private web app for one family. Everyone logs in with **one shared
-password**. After login, each person picks their name, and can:
+A cozy, private web app for one family. Each member selects their name and
+logs in with their **own password**. The session is bound to that member,
+who can:
 
 - Snap a photo with their camera or upload images/PDFs from their device
 - See/download/delete their own files
@@ -22,26 +23,26 @@ server-side inside the same app that serves the UI.
 |---|---|---|
 | Framework | Next.js 14 (App Router) + TypeScript | one app, one deploy, API routes double as the backend |
 | Styling | Tailwind CSS, warm family-friendly palette | quick, consistent, friendly, easy dark mode via `class` strategy |
-| Drive access | `googleapis` + Service Account | no per-user OAuth, no token refresh headaches |
-| Auth | Shared password → signed JWT (`jose`) in httpOnly cookie | one password, no user DB, edge/node compatible |
+| Drive access | `googleapis` + OAuth 2.0 refresh token (My Drive) or Service Account (Shared Drive) | user-owned storage for personal Drive; service account for Shared Drives |
+| Auth | Per-member bcrypt hashes → member-bound JWT (`jose`) in httpOnly cookie | no user database; each session is scoped to one family member |
 | Camera | `getUserMedia` + `<video>`/`<canvas>` | native browser API, no extra deps |
 | File upload | Native Web `FormData` in Route Handlers | no multer/express needed |
 
-We do **not** use OAuth "Sign in with Google" for family members — only the
-app itself authenticates to Google, once, as a service account.
+Family members do **not** sign in to Google individually. The app uses one
+server-side Google identity: OAuth credentials for the Drive owner when using
+My Drive, or a service account when using a Shared Drive. Service accounts
+have no storage quota and cannot own uploads in a personal My Drive.
 
 ## 3. Google Drive integration design
 
 1. Create a Google Cloud project → enable **Google Drive API**.
-2. Create a **Service Account** → download its JSON key.
-3. In the family owner's real Google Drive, create one folder, e.g.
-   `Family Vault`, and **share it** with the service account's email
-   (found in the JSON key as `client_email`), giving it **Editor** access.
-4. Put that folder's ID into `.env.local` as `DRIVE_ROOT_FOLDER_ID`.
-5. Paste the **entire JSON key** into `.env.local` as
-   `GOOGLE_SERVICE_ACCOUNT_JSON` (one line) — this works both locally and on
-   hosts like Vercel, where you can't easily ship a key file. Locally, you
-   may instead point this variable at a file path.
+2. For personal My Drive, create an OAuth desktop client, authorize the Drive
+   owner, and configure `GOOGLE_OAUTH_CLIENT_ID`,
+   `GOOGLE_OAUTH_CLIENT_SECRET`, and `GOOGLE_OAUTH_REFRESH_TOKEN`.
+3. For a Shared Drive, create a service account and add it as a member with
+   permission to add content; configure `GOOGLE_SERVICE_ACCOUNT_JSON`.
+4. Set `DRIVE_ROOT_FOLDER_ID` to the root folder accessible to the selected
+   Google identity.
 
 ### Folder logic (business rule)
 
@@ -59,25 +60,24 @@ app itself authenticates to Google, once, as a service account.
 
 ## 4. Auth flow (business rule)
 
-1. User opens app → sees a **Login** screen (password field only).
-2. Frontend POSTs `{ password }` to `POST /api/auth/login`.
-3. Route handler compares against `APP_PASSWORD_HASH` (bcrypt).
-4. On success, it signs a JWT (`jose`, 7-day expiry) into an **httpOnly,
-   Secure (in production), SameSite=Lax** cookie via `next/headers`.
-5. Every `/api/drive/*` route re-checks that cookie server-side.
-6. `POST /api/auth/logout` clears the cookie.
-7. After login, the person picks **who they are** from the list returned by
-   `GET /api/auth/me`. This choice is stored in `localStorage` — a UX
-   convenience, not a security boundary. The real boundary is the shared
-   password + server-side folder ownership check on every file operation.
+1. User opens app → selects their name and enters their password.
+2. Frontend POSTs `{ person, password }` to `POST /api/auth/login`.
+3. The route compares the password against that member's bcrypt hash from
+   `FAMILY_MEMBER_PASSWORD_HASHES`.
+4. On success, it signs a JWT containing the member's name (`sub`, 7-day
+   expiry) into an **httpOnly, Secure (in production), SameSite=Lax** cookie.
+5. Every `/api/drive/*` route checks the cookie and rejects a requested
+   member that does not match the session identity.
+6. `POST /api/auth/logout` clears the cookie. Logging in as another member
+   requires a new login and that member's password.
 
 ## 5. API surface (all under `app/api/`)
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/auth/login` | body `{ password }` → sets cookie |
+| POST | `/api/auth/login` | body `{ person, password }` → sets member-bound cookie |
 | POST | `/api/auth/logout` | clears cookie |
-| GET | `/api/auth/me` | returns `{ authenticated, familyMembers }` |
+| GET | `/api/auth/me` | returns `{ authenticated, familyMembers, person }` |
 | GET | `/api/drive/files?person=Name` | list files in person's folder |
 | POST | `/api/drive/upload` | multipart FormData: `person`, `file` |
 | GET | `/api/drive/download/[fileId]?person=Name` | streams file back |
@@ -92,7 +92,7 @@ need Node APIs, not the Edge runtime).
 ```
 app/
   layout.tsx              fonts, metadata, wraps in <Providers>
-  page.tsx                routes: Login / FamilyMemberSelector / Dashboard
+  page.tsx                routes: Login / Dashboard
   globals.css              Tailwind + warm design-system classes
   api/
     auth/login/route.ts
@@ -105,7 +105,7 @@ app/
     drive/storage/route.ts            GET
 lib/
   auth.ts        session cookie + JWT helpers
-  drive.ts        Google Drive service-account logic
+  drive.ts        Google Drive OAuth/service-account logic
   api-client.ts   typed fetch wrapper used by client components
   ui-utils.ts     avatar colors, date/byte formatting
   types.ts        shared TS interfaces
@@ -116,9 +116,8 @@ hooks/
   useToast.tsx       lightweight toast notifications
 components/
   Providers.tsx            wraps Theme + Toast + Auth providers
-  Login.tsx                 password screen
-  FamilyMemberSelector.tsx  "who's this?" picker
-  Navbar.tsx                 branding, member switcher, theme toggle, logout
+  Login.tsx                 member and password screen
+  Navbar.tsx                 branding, member identity, theme toggle, logout
   Dashboard.tsx              main screen: greeting + uploader + file grid
   CameraCapture.tsx          modal: live camera preview, snap, retake
   FileUploader.tsx           drag-and-drop + "choose file" + "use camera"
@@ -143,8 +142,9 @@ components/
 
 ## 8. Feature list
 
-Core (requested):
-- ✅ Single shared-password login
+Core:
+- ✅ Per-member password login, with bcrypt hashes in environment configuration
+- ✅ Member-bound sessions and server-side per-folder authorization
 - ✅ Per-person folder in Google Drive
 - ✅ Upload images & PDFs
 - ✅ Download files
@@ -164,16 +164,17 @@ Extra:
 
 ## 9. Environment variables
 
-See `.env.local.example` in the project root for the full list and
-inline explanations: `JWT_SECRET`, `APP_PASSWORD_HASH`, `FAMILY_MEMBERS`,
-`DRIVE_ROOT_FOLDER_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`.
+See `.env.example` in the project root for the full list and
+inline explanations: `JWT_SECRET`, `FAMILY_MEMBERS`,
+`FAMILY_MEMBER_PASSWORD_HASHES`, `DRIVE_ROOT_FOLDER_ID`, Google OAuth
+credentials, and optional Shared Drive service-account credentials.
 
 ## 10. Build order (tracked here as we went)
 
 1. ✅ Write this plan
 2. ✅ Project scaffold (package.json, tsconfig, Tailwind, Next config)
 3. ✅ `lib/auth.ts` — JWT session cookie helpers
-4. ✅ `lib/drive.ts` — Drive service-account logic (folders, list, upload,
+4. ✅ `lib/drive.ts` — Drive provider logic (folders, list, upload,
    download, delete, storage)
 5. ✅ API routes wired to the above
 6. ✅ `lib/api-client.ts` — typed client-side fetch wrapper

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { getAuthenticatedPerson } from "@/lib/auth";
 import { getStorageUsage, HttpError } from "@/lib/drive";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  if (!(await isAuthenticated())) {
+  if (!(await getAuthenticatedPerson())) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 

@@ -13,12 +13,17 @@ build
 *.pem
 
 # env files
-# .env
-# .env.local
-# .env*.local
+.env
+.env.*
+!.env.example
+env.local
+env.*.local
 
 # service account key (never commit this)
 service-account.json
+service-account*.json
+*-service-account.json
+google-credentials*.json
 
 # logs
 npm-debug.log*

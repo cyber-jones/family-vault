@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAuthenticated } from "@/lib/auth";
+import { getAuthenticatedPerson } from "@/lib/auth";
 import { uploadFile, HttpError } from "@/lib/drive";
 
 export const runtime = "nodejs";
@@ -8,7 +8,8 @@ const MAX_SIZE = 25 * 1024 * 1024; // 25MB
 const ALLOWED_PREFIXES = ["image/", "application/pdf"];
 
 export async function POST(req: NextRequest) {
-  if (!(await isAuthenticated())) {
+  const authenticatedPerson = await getAuthenticatedPerson();
+  if (!authenticatedPerson) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
@@ -18,6 +19,9 @@ export async function POST(req: NextRequest) {
 
   if (!person || typeof person !== "string") {
     return NextResponse.json({ error: "person is required" }, { status: 400 });
+  }
+  if (person !== authenticatedPerson) {
+    return NextResponse.json({ error: "You can only access your own files" }, { status: 403 });
   }
   if (!file || !(file instanceof File)) {
     return NextResponse.json({ error: "file is required" }, { status: 400 });
@@ -39,6 +43,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ file: uploaded });
   } catch (err) {
     const e = err as HttpError;
+    console.error("Error uploading file:", e);
     return NextResponse.json({ error: e.message }, { status: e.status || 500 });
   }
 }

@@ -75,9 +75,33 @@ function normalizeCredentials(credentials: Record<string, unknown>) {
 }
 
 function driveClient(): drive_v3.Drive {
-  const credentials = loadCredentials();
+  const oauthValues = [
+    process.env.GOOGLE_OAUTH_CLIENT_ID,
+    process.env.GOOGLE_OAUTH_CLIENT_SECRET,
+    process.env.GOOGLE_OAUTH_REFRESH_TOKEN,
+  ];
+  const oauthConfigured = oauthValues.some((value) => value?.trim());
+
+  if (oauthConfigured) {
+    if (oauthValues.some((value) => !value?.trim())) {
+      throw new HttpError(
+        "GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and GOOGLE_OAUTH_REFRESH_TOKEN must all be set.",
+        500,
+      );
+    }
+
+    const oauth = new google.auth.OAuth2(
+      process.env.GOOGLE_OAUTH_CLIENT_ID,
+      process.env.GOOGLE_OAUTH_CLIENT_SECRET,
+    );
+    oauth.setCredentials({
+      refresh_token: process.env.GOOGLE_OAUTH_REFRESH_TOKEN,
+    });
+    return google.drive({ version: "v3", auth: oauth });
+  }
+
   const auth = new google.auth.GoogleAuth({
-    credentials,
+    credentials: loadCredentials(),
     scopes: ["https://www.googleapis.com/auth/drive"],
   });
   return google.drive({ version: "v3", auth });

@@ -2,7 +2,6 @@
 
 import { useAuth } from "@/context/AuthContext";
 import Login from "@/components/Login";
-import FamilyMemberSelector from "@/components/FamilyMemberSelector";
 import Dashboard from "@/components/Dashboard";
 
 export default function Home() {
@@ -16,7 +15,6 @@ export default function Home() {
     );
   }
 
-  if (!authenticated) return <Login />;
-  if (!currentPerson) return <FamilyMemberSelector />;
+  if (!authenticated || !currentPerson) return <Login />;
   return <Dashboard />;
 }

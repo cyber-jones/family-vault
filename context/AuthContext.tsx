@@ -7,9 +7,8 @@ interface AuthContextValue {
   authenticated: boolean;
   familyMembers: string[];
   currentPerson: string | null;
-  selectPerson: (name: string) => void;
   loading: boolean;
-  login: (password: string) => Promise<void>;
+  login: (person: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -21,24 +20,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentPerson, setCurrentPerson] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    setCurrentPerson(localStorage.getItem("fv-person"));
-  }, []);
-
   const refresh = useCallback(async () => {
     try {
       const data = await api.me();
       setAuthenticated(data.authenticated);
       setFamilyMembers(data.familyMembers || []);
-      setCurrentPerson((prev) => {
-        if (prev && data.familyMembers && !data.familyMembers.includes(prev)) {
-          localStorage.removeItem("fv-person");
-          return null;
-        }
-        return prev;
-      });
+      setCurrentPerson(data.person);
     } catch {
       setAuthenticated(false);
+      setCurrentPerson(null);
     } finally {
       setLoading(false);
     }
@@ -48,8 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
-  const login = async (password: string) => {
-    await api.login(password);
+  const login = async (person: string, password: string) => {
+    await api.login(person, password);
     await refresh();
   };
 
@@ -57,17 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.logout();
     setAuthenticated(false);
     setCurrentPerson(null);
-    localStorage.removeItem("fv-person");
-  };
-
-  const selectPerson = (name: string) => {
-    setCurrentPerson(name);
-    localStorage.setItem("fv-person", name);
   };
 
   return (
     <AuthContext.Provider
-      value={{ authenticated, familyMembers, currentPerson, selectPerson, loading, login, logout }}
+      value={{ authenticated, familyMembers, currentPerson, loading, login, logout }}
     >
       {children}
     </AuthContext.Provider>

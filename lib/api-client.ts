@@ -27,8 +27,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  login: (password: string) =>
-    request<{ ok: true }>("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) }),
+  login: (person: string, password: string) =>
+    request<{ ok: true }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ person, password }),
+    }),
   logout: () => request<{ ok: true }>("/api/auth/logout", { method: "POST" }),
   me: () => request<MeResponse>("/api/auth/me"),
 

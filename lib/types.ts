@@ -18,4 +18,5 @@ export interface StorageQuota {
 export interface MeResponse {
   authenticated: boolean;
   familyMembers: string[];
+  person: string | null;
 }
