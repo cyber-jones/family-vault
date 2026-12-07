@@ -47,7 +47,7 @@ have no storage quota and cannot own uploads in a personal My Drive.
 ### Folder logic (business rule)
 
 - Root folder = `DRIVE_ROOT_FOLDER_ID`.
-- Family member names come from `FAMILY_MEMBERS` in `.env.local`
+- Family member names come from `FAMILY_MEMBERS` in `.env.example`
   (comma-separated, e.g. `Mom,Dad,Zainab,Musa`).
 - On first upload/listing for a person, the app checks if a subfolder with
   their name exists under root; if not, it creates one, then caches the
@@ -192,7 +192,7 @@ credentials, and optional Shared Drive service-account credentials.
 
 - Works on any Node hosting that supports Next.js (Vercel, Netlify,
   Railway, Render, a home server via `npm run build && npm run start`).
-- On Vercel/Netlify: set all `.env.local` variables as project environment
+- On Vercel/Netlify: set all `.env.example` variables as project environment
   variables; paste the **whole service-account JSON** into
   `GOOGLE_SERVICE_ACCOUNT_JSON` (don't use a file path in serverless
   environments — there's no persistent filesystem to read from).

@@ -12,11 +12,11 @@ Thank you for helping improve Family Vault. Contributions should be secure, repr
 
 ```bash
 npm install
-cp .env.example .env.local
+cp .env.example
 npm run dev
 ```
 
-Configure `.env.local` using test credentials and a dedicated, non-production Google Drive folder.
+Configure `.env.example` using test credentials and a dedicated, non-production Google Drive folder.
 
 ## Making changes
 

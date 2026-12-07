@@ -10,7 +10,9 @@ const readline = createInterface({
 
 try {
   const clientId = (await readline.question("Google OAuth client ID: ")).trim();
-  const clientSecret = (await readline.question("Google OAuth client secret: ")).trim();
+  const clientSecret = (
+    await readline.question("Google OAuth client secret: ")
+  ).trim();
   if (!clientId || !clientSecret) {
     throw new Error("Both an OAuth client ID and client secret are required.");
   }
@@ -32,15 +34,21 @@ try {
     }
 
     if (url.searchParams.get("state") !== state) {
-      res.writeHead(400).end("OAuth state did not match. You can close this tab.");
+      res
+        .writeHead(400)
+        .end("OAuth state did not match. You can close this tab.");
       callbackReject(new Error("OAuth state did not match."));
       return;
     }
 
     const providerError = url.searchParams.get("error");
     if (providerError) {
-      res.writeHead(400).end("Google authorization was not completed. You can close this tab.");
-      callbackReject(new Error(`Google authorization failed: ${providerError}`));
+      res
+        .writeHead(400)
+        .end("Google authorization was not completed. You can close this tab.");
+      callbackReject(
+        new Error(`Google authorization failed: ${providerError}`),
+      );
       return;
     }
 
@@ -59,10 +67,14 @@ try {
         );
       }
       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Google Drive is connected. You can close this tab and return to the terminal.");
+      res.end(
+        "Google Drive is connected. You can close this tab and return to the terminal.",
+      );
       callbackResolve(tokens.refresh_token);
     } catch (error) {
-      res.writeHead(500).end("Could not complete Google authorization. Check the terminal.");
+      res
+        .writeHead(500)
+        .end("Could not complete Google authorization. Check the terminal.");
       callbackReject(error);
     }
   });
@@ -86,17 +98,24 @@ try {
     state,
   });
 
-  console.log("\nOpen this URL in a browser and authorize the Google account that owns your Drive folder:\n");
+  console.log(
+    "\nOpen this URL in a browser and authorize the Google account that owns your Drive folder:\n",
+  );
   console.log(authorizationUrl);
   console.log("\nWaiting for Google authorization...\n");
 
-  const timeout = setTimeout(() => {
-    callbackReject(new Error("Authorization timed out. Run the setup command again."));
-  }, 5 * 60 * 1000);
+  const timeout = setTimeout(
+    () => {
+      callbackReject(
+        new Error("Authorization timed out. Run the setup command again."),
+      );
+    },
+    5 * 60 * 1000,
+  );
 
   try {
     const refreshToken = await callbackResult;
-    console.log("\nAdd these values to .env.local. Keep them private:\n");
+    console.log("\nAdd these values to .env.example. Keep them private:\n");
     console.log(`GOOGLE_OAUTH_CLIENT_ID=${clientId}`);
     console.log(`GOOGLE_OAUTH_CLIENT_SECRET=${clientSecret}`);
     console.log(`GOOGLE_OAUTH_REFRESH_TOKEN=${refreshToken}\n`);
@@ -105,7 +124,9 @@ try {
     server.close();
   }
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "Google OAuth setup failed.");
+  console.error(
+    error instanceof Error ? error.message : "Google OAuth setup failed.",
+  );
   process.exitCode = 1;
 } finally {
   readline.close();

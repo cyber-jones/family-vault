@@ -73,13 +73,13 @@ For a Google Workspace **Shared Drive**, you can instead use a service account: 
 ### 3. Create local environment settings
 
 ```bash
-cp .env.example .env.local
+cp .env.example
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env.local
+Copy-Item .env.example
 ```
 
 Generate a JWT secret:
@@ -94,7 +94,7 @@ Create a separate password for each family member:
 npm run hash-member-passwords
 ```
 
-Enter the exact names used in `FAMILY_MEMBERS`, then enter each member's password when prompted. Password input is hidden. The script prints one `FAMILY_MEMBER_PASSWORD_HASHES` line containing bcrypt hashes; add it to `.env.local` and keep it private. Update the hash map whenever `FAMILY_MEMBERS` changes.
+Enter the exact names used in `FAMILY_MEMBERS`, then enter each member's password when prompted. Password input is hidden. The script prints one `FAMILY_MEMBER_PASSWORD_HASHES` line containing bcrypt hashes; add it to `.env.example` and keep it private. Update the hash map whenever `FAMILY_MEMBERS` changes.
 
 Generate Google OAuth credentials and a refresh token:
 
@@ -102,11 +102,11 @@ Generate Google OAuth credentials and a refresh token:
 npm run setup-drive-oauth
 ```
 
-Enter the OAuth client ID and secret when prompted, then open the authorization URL printed in the terminal. Sign in as the Google account that owns the folder and approve Drive access. Copy the three `GOOGLE_OAUTH_*` values printed by the script into `.env.local`.
+Enter the OAuth client ID and secret when prompted, then open the authorization URL printed in the terminal. Sign in as the Google account that owns the folder and approve Drive access. Copy the three `GOOGLE_OAUTH_*` values printed by the script into `.env.example`.
 
 The OAuth refresh token grants access to the authorized Google account's Drive. Keep it private and server-side. While an external OAuth consent screen is in Testing mode, Google may expire refresh tokens after seven days; configure the consent screen appropriately for ongoing use.
 
-Then set all values in `.env.local`:
+Then set all values in `.env.example`:
 
 | Variable | Description |
 |---|---|

@@ -22,7 +22,7 @@ function loadCredentials() {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   if (!raw) {
     throw new HttpError(
-      "GOOGLE_SERVICE_ACCOUNT_JSON is not set. Paste your service-account JSON (or a file path in local dev) into .env.local.",
+      "GOOGLE_SERVICE_ACCOUNT_JSON is not set. Paste your service-account JSON (or a file path in local dev) into .env.example.",
       500,
     );
   }
